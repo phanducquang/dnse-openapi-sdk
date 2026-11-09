@@ -103,6 +103,7 @@ public final class DnseWebSocketClient implements AutoCloseable {
     /**
      * Connects and authenticates. In {@link InitialConnectionPolicy#RETRY} mode, retryable startup
      * failures use {@link ReconnectPolicy} max-retries/backoff before this future fails.
+     * Previously tracked subscriptions are restored before the returned future completes.
      */
     public synchronized CompletableFuture<Void> connect() {
         if (initialConnectionInProgress.get()) {
@@ -115,6 +116,8 @@ public final class DnseWebSocketClient implements AutoCloseable {
         intentionallyClosed.set(false);
         reconnectAttempt = 0;
         reconnectScheduled.set(false);
+        subscriptionsReady.set(false);
+        subscriptionRestoreInProgress.set(false);
         sessionId = null;
         initialConnectionInProgress.set(true);
         CompletableFuture<Void> result = new CompletableFuture<>();
@@ -125,7 +128,7 @@ public final class DnseWebSocketClient implements AutoCloseable {
     }
 
     private void attemptInitialConnection(int retriesUsed, CompletableFuture<Void> result) {
-        connectAndAuthenticate().whenComplete((ignored, error) -> {
+        connectAndAuthenticate().thenCompose(ignored -> restoreSubscriptionsAndMarkReady()).whenComplete((ignored, error) -> {
             if (result.isDone()) return;
             if (error == null) {
                 initialConnectionInProgress.set(false);
@@ -179,7 +182,7 @@ public final class DnseWebSocketClient implements AutoCloseable {
         }
     }
 
-    private CompletableFuture<Void> connectAndAuthenticate() {
+    private synchronized CompletableFuture<Void> connectAndAuthenticate() {
         OkHttpWebSocketTransport candidate = new OkHttpWebSocketTransport(config.connectTimeout());
         CompletableFuture<Void> authFuture = new CompletableFuture<>();
         this.transport = candidate;
@@ -672,17 +675,35 @@ public final class DnseWebSocketClient implements AutoCloseable {
         if (config.heartbeatInterval().isZero() || config.heartbeatInterval().isNegative()) return;
         if (!heartbeatStarted.compareAndSet(false, true)) return;
         scheduler.scheduleAtFixedRate(() -> {
-            if (state.get() == ConnectionState.AUTHENTICATED && transport != null && transport.isConnected()) {
-                send(Map.of("action", "ping")).exceptionally(error -> { emitError(error); return null; });
+            WebSocketTransport current = transport;
+            if (!intentionallyClosed.get() && state.get() == ConnectionState.AUTHENTICATED
+                    && current != null && current.isConnected()) {
+                if (!lastPongAt.plus(config.heartbeatInterval().multipliedBy(2)).isAfter(Instant.now(config.clock()))) {
+                    handleConnectionLoss(current, new DnseConnectionException("Heartbeat pong timeout"));
+                    return;
+                }
+                current.send(codec.encode(Map.of("action", "ping"))).exceptionally(error -> {
+                    handleConnectionLoss(current, unwrap(error));
+                    return null;
+                });
             }
         }, config.heartbeatInterval().toMillis(), config.heartbeatInterval().toMillis(), TimeUnit.MILLISECONDS);
     }
 
+    private synchronized void handleConnectionLoss(WebSocketTransport source, Throwable cause) {
+        if (transport != source || intentionallyClosed.get()) return;
+        // Detach before closing so callbacks from the failed socket cannot affect a new attempt.
+        closeFailedTransport();
+        scheduleReconnect(cause);
+    }
+
     private void scheduleReconnect(Throwable cause) {
+        if (intentionallyClosed.get()) return;
         subscriptionsReady.set(false);
         subscriptionRestoreInProgress.set(false);
 
-        if (intentionallyClosed.get() || !config.reconnectPolicy().enabled()) {
+        if (!config.reconnectPolicy().enabled()) {
+            transitionTo(ConnectionState.DISCONNECTED, cause);
             emitError(cause);
             return;
         }
@@ -704,30 +725,29 @@ public final class DnseWebSocketClient implements AutoCloseable {
             if (intentionallyClosed.get()) return;
             sessionId = null;
             transitionTo(ConnectionState.CONNECTING, null);
-            connectAndAuthenticate().thenRun(() -> {
-                subscriptionRestoreInProgress.set(true);
-                lastSubscriptionRestoreError.set(null);
-                restoreSubscriptionsAsync().whenComplete((ignored, restoreError) -> {
-                    subscriptionRestoreInProgress.set(false);
-                    if (restoreError == null) {
-                        reconnectAttempt = 0;
-                        subscriptionsReady.set(true);
-                        lastSubscriptionRestoreError.set(null);
-                        return;
-                    }
-
-                    Throwable restoreCause = unwrap(restoreError);
-                    subscriptionsReady.set(false);
-                    lastSubscriptionRestoreError.set(restoreCause);
-                    closeFailedTransport();
-                    scheduleReconnect(restoreCause);
-                });
-            }).exceptionally(error -> {
+            connectAndAuthenticate().thenCompose(ignored -> restoreSubscriptionsAndMarkReady())
+                    .thenRun(() -> reconnectAttempt = 0).exceptionally(error -> {
                 closeFailedTransport();
                 scheduleReconnect(unwrap(error));
                 return null;
             });
         }, delay, TimeUnit.MILLISECONDS);
+    }
+
+    private CompletableFuture<Void> restoreSubscriptionsAndMarkReady() {
+        WebSocketTransport current = transport;
+        if (current == null || intentionallyClosed.get()) {
+            return CompletableFuture.failedFuture(new CancellationException("DNSE connection was closed before subscription restore"));
+        }
+        subscriptionsReady.set(false);
+        subscriptionRestoreInProgress.set(true);
+        lastSubscriptionRestoreError.set(null);
+        return restoreSubscriptionsAsync().whenComplete((ignored, error) -> {
+            if (transport != current || intentionallyClosed.get()) return;
+            subscriptionRestoreInProgress.set(false);
+            subscriptionsReady.set(error == null);
+            lastSubscriptionRestoreError.set(error == null ? null : unwrap(error));
+        });
     }
 
     private CompletableFuture<Void> restoreSubscriptionsAsync() {
@@ -1004,7 +1024,7 @@ public final class DnseWebSocketClient implements AutoCloseable {
             }
             // 1001 (Going Away) commonly occurs during gateway restarts and is recoverable for a
             // long-running client. Explicit application shutdown is already guarded above.
-            scheduleReconnect(cause);
+            handleConnectionLoss(source, cause);
         }
 
         @Override
@@ -1014,7 +1034,7 @@ public final class DnseWebSocketClient implements AutoCloseable {
                 authFuture.completeExceptionally(new DnseConnectionException("WebSocket failed before authentication completed", error));
                 return;
             }
-            if (!initialConnectionInProgress.get()) scheduleReconnect(error);
+            if (!initialConnectionInProgress.get()) handleConnectionLoss(source, error);
         }
     }
 }

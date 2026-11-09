@@ -150,7 +150,7 @@ try (DnseWebSocketClient client = new DnseWebSocketClient(config)) {
 }
 ```
 
-`connect()` returns only after authentication succeeds, or after the selected initial connection policy fails/exhausts its retry budget.
+`connect()` completes only after authentication succeeds and any locally tracked subscriptions have been restored, or after the selected initial connection policy fails/exhausts its retry budget.
 
 ## Recommended long-running configuration
 
@@ -175,7 +175,18 @@ DnseWebSocketConfig config = DnseWebSocketConfig.builder()
         .build();
 ```
 
-`FAIL_FAST` remains the SDK default for backward-compatible startup behavior. `RETRY` is recommended for services that should tolerate the gateway being temporarily unavailable during application startup. Authentication failures are not retried. `ReconnectPolicy.defaults()` still mirrors the Python SDK's 10-retry behavior; long-running ingestion services can opt into `ReconnectPolicy.forever(...)`.
+`FAIL_FAST` remains the SDK default for backward-compatible startup behavior. `RETRY` is recommended for services that should tolerate the gateway being temporarily unavailable during application startup. Initial authentication failures are not retried. `ReconnectPolicy.defaults()` still mirrors the Python SDK's 10-retry behavior; long-running ingestion services can opt into `ReconnectPolicy.forever(...)`.
+
+With the configuration above, retryable startup failures and abnormal runtime disconnects have no retry-count limit. Attempts wait 1s, 2s, 4s, 8s, 16s, 32s, then 60s between subsequent attempts. The retry counter resets after authentication and subscription restoration succeed. `connect().join()` can remain pending while startup retries continue; a timeout on a caller's `get(...)` does not stop the SDK's retry loop. Call `disconnect()` or `close()` to stop retrying explicitly.
+
+`disconnect()` preserves the desired subscriptions and allows the same client to reconnect:
+
+```java
+client.disconnect().join();
+client.connect().join(); // authenticate, restore saved subscriptions, then complete
+```
+
+Use `close()` when the client is no longer needed; it also shuts down the scheduler and callback dispatcher.
 
 ## Subscribe an all-market universe
 
@@ -263,6 +274,8 @@ AUTHENTICATED
 ```
 
 A peer `1001 Going Away` close is treated as recoverable unless the application explicitly closed the client. During reconnect/restore, `isHealthy()` may already reflect an authenticated transport while `isReady()` remains false until all locally tracked subscriptions have been queued for restoration successfully.
+
+The heartbeat watchdog checks pong freshness on each heartbeat tick. If the last pong is at least two heartbeat intervals old, or a ping cannot be sent, the client closes the failed transport and applies the reconnect policy. With reconnect disabled, runtime failures transition to `DISCONNECTED` and readiness becomes false. A zero heartbeat interval disables both application pings and the pong watchdog.
 
 Do not add a competing reconnect loop in Spring or application code.
 
