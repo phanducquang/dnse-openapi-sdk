@@ -33,7 +33,8 @@ configurations {
 
 dependencies {
     api 'com.squareup.okhttp3:okhttp:4.12.1'
-    api platform('com.fasterxml.jackson:jackson-bom:2.18.12')
+    // MessagePack 0.9.12 requires Jackson 2.20.0; align on the patched 2.21 LTS line.
+    api platform('com.fasterxml.jackson:jackson-bom:2.21.9')
     api 'com.fasterxml.jackson.core:jackson-databind'
     implementation 'org.msgpack:jackson-dataformat-msgpack:0.9.12'
     implementation 'org.slf4j:slf4j-api:2.0.16'
