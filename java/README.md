@@ -351,7 +351,6 @@ subscribePositionEvents
 subscribeBrokerPositionEvents
 subscribeOrders
 subscribePositions
-subscribeAccount
 ```
 
 ## Protocol and reliability tests

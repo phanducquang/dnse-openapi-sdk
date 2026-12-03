@@ -374,7 +374,6 @@ public final class DnseWebSocketClient implements AutoCloseable {
     public Subscription subscribeBrokerPositionEvents(String investorId, String marketType) { return subscribe(ChannelBuilder.brokerPosition(marketType, investorId, config.encoding()), List.of()); }
     public Subscription subscribeOrders() { return subscribe(ChannelBuilder.orders(), List.of()); }
     public Subscription subscribePositions() { return subscribe(ChannelBuilder.positions(), List.of()); }
-    public Subscription subscribeAccount() { return subscribe(ChannelBuilder.account(), List.of()); }
 
     /**
      * Low-level synchronous subscription API. Completion means the WebSocket transport accepted the
@@ -477,7 +476,6 @@ public final class DnseWebSocketClient implements AutoCloseable {
     public void onOrderEvent(Consumer<Order> handler) { onEvent("order_event", handler); }
     public void onPositionEvent(Consumer<Position> handler) { onEvent("position_event", handler); }
     public void onSession(Consumer<Session> handler) { onEvent("session", handler); }
-    public void onAccount(Consumer<AccountUpdate> handler) { onEvent("account", handler); }
     public void onError(Consumer<Throwable> handler) { errorHandlers.add(Objects.requireNonNull(handler, "handler")); }
     public void onStateChanged(Consumer<ConnectionStateEvent> handler) { stateHandlers.add(Objects.requireNonNull(handler, "handler")); }
     public void onBackpressure(Consumer<BackpressureEvent> handler) { backpressureHandlers.add(Objects.requireNonNull(handler, "handler")); }

@@ -30,7 +30,6 @@ class MessageMapperParityTest {
                 new Case("{\"T\":\"mi\",\"indexName\":\"VNINDEX\",\"valueIndexes\":1300}", "market_index", MarketIndex.class),
                 new Case("{\"T\":\"emi\",\"marketIndex\":{\"indexName\":\"VN30\",\"valueIndexes\":1400}}", "estimated_market_index", EstimatedMarketIndex.class),
                 new Case("{\"T\":\"ii\",\"index_name\":\"VN30\",\"Data\":[{\"symbol\":\"FPT\",\"influence\":1.2}]}", "market_index_influence", IndexInfluence.class),
-                new Case("{\"T\":\"a\",\"cash\":1000,\"buyingPower\":2000,\"portfolioValue\":3000,\"equity\":4000,\"timestamp\":1720000000000}", "account", AccountUpdate.class),
                 new Case("{\"T\":\"f\",\"symbol\":\"FPT\",\"buyVolume\":10,\"sellVolume\":5}", "foreign", ForeignInvestor.class),
                 new Case("{\"T\":\"s\",\"marketId\":\"HOSE\",\"boardId\":\"G1\",\"eventId\":\"OPEN\",\"tradingSessionId\":1}", "session", Session.class)
         );
@@ -49,6 +48,35 @@ class MessageMapperParityTest {
 
         assertEquals("FPT", MessageMapper.symbol(order));
         assertEquals("VNM", MessageMapper.symbol(position));
+    }
+
+    @Test
+    void mapsConditionalOrderFieldsAndIgnoresRemovedAccountChannel() throws Exception {
+        for (String type : List.of("do", "eo")) {
+            JsonNode node = mapper.readTree("""
+                    {"T":"%s","order":{"id":"o1","orderCategory":"STOP",
+                    "stopPrice":"123.45","stopOrderPrice":124.5,"conditionOperator":"GTE",
+                    "durationType":"GTD","durationDateTime":"2026-12-05",
+                    "errorMessage":"example","externalOrderId":3000000000}}
+                    """.formatted(type));
+            Order order = assertInstanceOf(Order.class, MessageMapper.map(node, 123L));
+            assertEquals("STOP", order.orderCategory());
+            assertEquals(new java.math.BigDecimal("123.45"), order.stopPrice());
+            assertEquals(new java.math.BigDecimal("124.5"), order.stopOrderPrice());
+            assertEquals("GTE", order.conditionOperator());
+            assertEquals("GTD", order.durationType());
+            assertEquals("2026-12-05", order.durationDateTime());
+            assertEquals("example", order.errorMessage());
+            assertEquals(Long.valueOf(3000000000L), order.externalOrderId());
+            Order legacy = assertInstanceOf(Order.class,
+                    MessageMapper.map(mapper.readTree("{\"T\":\"" + type + "\"}"), 123L));
+            org.junit.jupiter.api.Assertions.assertNull(legacy.stopPrice());
+            org.junit.jupiter.api.Assertions.assertNull(legacy.externalOrderId());
+            org.junit.jupiter.api.Assertions.assertNull(legacy.orderCategory());
+        }
+        JsonNode removed = mapper.readTree("{\"T\":\"a\"}");
+        org.junit.jupiter.api.Assertions.assertNull(MessageMapper.eventName(removed));
+        org.junit.jupiter.api.Assertions.assertNull(MessageMapper.map(removed, 123L));
     }
 
     private record Case(String json, String eventName, Class<?> type) {}
