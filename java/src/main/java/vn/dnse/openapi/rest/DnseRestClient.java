@@ -102,6 +102,8 @@ public final class DnseRestClient implements AutoCloseable {
         );
     }
 
+    /** Legacy range-based contract; use the time-based overload for the current DNSE API. */
+    @Deprecated
     public DnseRestResponse getTradesVolumeProfile(
             String symbol,
             String fromDate,
@@ -111,6 +113,7 @@ public final class DnseRestClient implements AutoCloseable {
         return getTradesVolumeProfile(symbol, fromDate, toDate, boardId, false);
     }
 
+    @Deprecated
     public DnseRestResponse getTradesVolumeProfile(
             String symbol,
             String fromDate,
@@ -129,6 +132,30 @@ public final class DnseRestClient implements AutoCloseable {
                 null,
                 dryRun
         );
+    }
+
+    public DnseRestResponse getTradesVolumeProfile(String symbol, String time, String boardId) {
+        return getTradesVolumeProfile(symbol, time, boardId, false);
+    }
+
+    public DnseRestResponse getTradesVolumeProfile(String symbol, String time, String boardId, boolean dryRun) {
+        LinkedHashMap<String, Object> query = new LinkedHashMap<>();
+        query.put("time", required(time, "time"));
+        putIfNotNull(query, "boardId", boardId);
+        return get("/price/" + required(symbol, "symbol") + "/trades/volume-profile", query, null, dryRun);
+    }
+
+    public DnseRestResponse getCorporateActions(Integer page, Integer pageSize, Integer timeRange) {
+        return getCorporateActions(page, pageSize, timeRange, null, false);
+    }
+
+    public DnseRestResponse getCorporateActions(Integer page, Integer pageSize, Integer timeRange,
+                                               String version, boolean dryRun) {
+        LinkedHashMap<String, Object> query = new LinkedHashMap<>();
+        putIfNotNull(query, "page", page);
+        putIfNotNull(query, "page_size", pageSize);
+        putIfNotNull(query, "time_range", timeRange);
+        return get("/market/corporate-actions", query, version, dryRun);
     }
 
     public DnseRestResponse getExpectedPrice(
@@ -394,15 +421,148 @@ public final class DnseRestClient implements AutoCloseable {
             String symbol,
             boolean dryRun
     ) {
+        return getLoanPackages(accountNo, marketType, symbol, null, dryRun);
+    }
+
+    public DnseRestResponse getLoanPackages(String accountNo, String marketType, String symbol, Boolean includeAll) {
+        return getLoanPackages(accountNo, marketType, symbol, includeAll, false);
+    }
+
+    public DnseRestResponse getLoanPackages(String accountNo, String marketType, String symbol,
+                                           Boolean includeAll, boolean dryRun) {
         LinkedHashMap<String, Object> query = new LinkedHashMap<>();
         query.put("marketType", required(marketType, "marketType"));
         putIfNotNull(query, "symbol", symbol);
+        putIfNotNull(query, "includeAll", includeAll);
         return get(
                 "/accounts/" + required(accountNo, "accountNo") + "/loan-packages",
                 query,
                 null,
                 dryRun
         );
+    }
+
+    public DnseRestResponse getLoanPackageDetail(String accountNo, String loanPackageId, String marketType, String symbol) {
+        return getLoanPackageDetail(accountNo, loanPackageId, marketType, symbol, false);
+    }
+
+    public DnseRestResponse getLoanPackageDetail(String accountNo, String loanPackageId, String marketType,
+                                                String symbol, boolean dryRun) {
+        return get("/accounts/" + required(accountNo, "accountNo") + "/loan-packages/" + required(loanPackageId, "loanPackageId"),
+                Map.of("marketType", required(marketType, "marketType"), "symbol", required(symbol, "symbol")),
+                "2026-01-01", dryRun);
+    }
+
+    public DnseRestResponse getLoans(String accountNo, String marketType) {
+        return getLoans(accountNo, marketType, "DISBURSED", null, null, null, null, null, null, null, false);
+    }
+
+    public DnseRestResponse getLoans(String accountNo, String marketType, String loanStatus,
+                                    String disbursementFrom, String disbursementTo, String dueDateFrom, String dueDateTo,
+                                    String positionId, Integer pageIndex, Integer pageSize, boolean dryRun) {
+        LinkedHashMap<String, Object> query = new LinkedHashMap<>();
+        query.put("marketType", required(marketType, "marketType"));
+        query.put("loanStatus", loanStatus == null ? "DISBURSED" : loanStatus);
+        putIfNotNull(query, "disbursementFrom", disbursementFrom);
+        putIfNotNull(query, "disbursementTo", disbursementTo);
+        putIfNotNull(query, "dueDateFrom", dueDateFrom);
+        putIfNotNull(query, "dueDateTo", dueDateTo);
+        putIfNotNull(query, "positionId", positionId);
+        putIfNotNull(query, "pageIndex", pageIndex);
+        putIfNotNull(query, "pageSize", pageSize);
+        return get("/accounts/" + required(accountNo, "accountNo") + "/loans", query, null, dryRun);
+    }
+
+    public DnseRestResponse getLoanById(String accountNo, String loanId, String marketType) {
+        return getLoanById(accountNo, loanId, marketType, "2026-01-01", false);
+    }
+
+    public DnseRestResponse getLoanById(String accountNo, String loanId, String marketType, String version, boolean dryRun) {
+        return get("/accounts/" + required(accountNo, "accountNo") + "/loans/" + required(loanId, "loanId"),
+                Map.of("marketType", required(marketType, "marketType")), version, dryRun);
+    }
+
+    public DnseRestResponse getPnlReports(String accountNo, String marketType, String fromDate, String toDate) {
+        return getPnlReports(accountNo, marketType, fromDate, toDate, null, null, null, null, false);
+    }
+
+    public DnseRestResponse getPnlReports(String accountNo, String marketType, String fromDate, String toDate,
+                                        String symbol, Integer pageIndex, Integer pageSize, Integer loanPackageId, boolean dryRun) {
+        LinkedHashMap<String, Object> query = new LinkedHashMap<>();
+        query.put("marketType", required(marketType, "marketType"));
+        query.put("fromDate", required(fromDate, "fromDate"));
+        query.put("toDate", required(toDate, "toDate"));
+        putIfNotNull(query, "symbol", symbol);
+        putIfNotNull(query, "pageIndex", pageIndex);
+        putIfNotNull(query, "pageSize", pageSize);
+        putIfNotNull(query, "loanPackageId", loanPackageId);
+        return get("/accounts/" + required(accountNo, "accountNo") + "/pnl-reports", query, "2026-01-01", dryRun);
+    }
+
+    public DnseRestResponse getAccountPnlConfigs(String accountNo, String marketType) {
+        return getAccountPnlConfigs(accountNo, marketType, null, false);
+    }
+
+    public DnseRestResponse getAccountPnlConfigs(String accountNo, String marketType, String version, boolean dryRun) {
+        return get("/accounts/" + required(accountNo, "accountNo") + "/pnl-configs",
+                Map.of("marketType", required(marketType, "marketType")), version, dryRun);
+    }
+
+    public DnseRestResponse patchAccountPnlConfigs(String accountNo, String marketType, Object payload, String tradingToken) {
+        return patchAccountPnlConfigs(accountNo, marketType, payload, tradingToken, null, false);
+    }
+
+    public DnseRestResponse patchAccountPnlConfigs(String accountNo, String marketType, Object payload,
+                                                  String tradingToken, String version, boolean dryRun) {
+        return request("PATCH", "/accounts/" + required(accountNo, "accountNo") + "/pnl-configs",
+                Map.of("marketType", required(marketType, "marketType")), requiredObject(payload, "payload"),
+                tradingTokenHeaders(tradingToken), version, dryRun);
+    }
+
+    public DnseRestResponse getPaymentConfigs(String accountNo, String marketType, String paymentType) {
+        return getPaymentConfigs(accountNo, marketType, paymentType, "2026-01-01", false);
+    }
+
+    public DnseRestResponse getPaymentConfigs(String accountNo, String marketType, String paymentType, String version, boolean dryRun) {
+        return get("/accounts/" + required(accountNo, "accountNo") + "/payment-configs",
+                paymentQuery(marketType, paymentType), version, dryRun);
+    }
+
+    public DnseRestResponse putPaymentConfigs(String accountNo, String marketType, String paymentType, Object payload) {
+        return putPaymentConfigs(accountNo, marketType, paymentType, payload, "2026-01-01", false);
+    }
+
+    public DnseRestResponse putPaymentConfigs(String accountNo, String marketType, String paymentType,
+                                            Object payload, String version, boolean dryRun) {
+        return request("PUT", "/accounts/" + required(accountNo, "accountNo") + "/payment-configs",
+                paymentQuery(marketType, paymentType), requiredObject(payload, "payload"), Map.of(), version, dryRun);
+    }
+
+    public DnseRestResponse getPositionPaymentConfigs(String positionId, String marketType, String paymentType) {
+        return getPositionPaymentConfigs(positionId, marketType, paymentType, "2026-01-01", false);
+    }
+
+    public DnseRestResponse getPositionPaymentConfigs(String positionId, String marketType, String paymentType,
+                                                    String version, boolean dryRun) {
+        return get("/positions/" + required(positionId, "positionId") + "/payment-configs",
+                paymentQuery(marketType, paymentType), version, dryRun);
+    }
+
+    public DnseRestResponse putPositionPaymentConfigs(String positionId, String marketType, String paymentType, Object payload) {
+        return putPositionPaymentConfigs(positionId, marketType, paymentType, payload, "2026-01-01", false);
+    }
+
+    public DnseRestResponse putPositionPaymentConfigs(String positionId, String marketType, String paymentType,
+                                                    Object payload, String version, boolean dryRun) {
+        return request("PUT", "/positions/" + required(positionId, "positionId") + "/payment-configs",
+                paymentQuery(marketType, paymentType), requiredObject(payload, "payload"), Map.of(), version, dryRun);
+    }
+
+    private static Map<String, Object> paymentQuery(String marketType, String paymentType) {
+        LinkedHashMap<String, Object> query = new LinkedHashMap<>();
+        query.put("marketType", required(marketType, "marketType"));
+        query.put("paymentType", required(paymentType, "paymentType"));
+        return query;
     }
 
     public DnseRestResponse getPositions(String accountNo, String marketType) {
@@ -972,6 +1132,28 @@ public final class DnseRestClient implements AutoCloseable {
     }
 
     /** Low-level signed GET helper for endpoints not yet covered by a typed convenience method. */
+    public DnseRestResponse reversePosition(String positionId, String tradingToken) {
+        return reversePosition(positionId, tradingToken, false);
+    }
+
+    public DnseRestResponse reversePosition(String positionId, String tradingToken, boolean dryRun) {
+        return request("POST", "/positions/" + required(positionId, "positionId") + "/reverse",
+                Map.of("marketType", "DERIVATIVE"), null, tradingTokenHeaders(tradingToken), "2026-01-01", dryRun);
+    }
+
+    public DnseRestResponse createSmartOtpHandoff() {
+        return createSmartOtpHandoff("2026-01-01", false);
+    }
+
+    public DnseRestResponse createSmartOtpHandoff(String version, boolean dryRun) {
+        OkHttpClient handoffClient = httpClient.newBuilder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(330, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(false)
+                .build();
+        return request("POST", "/registration/smart-otp/handoff", null, null, Map.of(), version, dryRun, handoffClient);
+    }
+
     public DnseRestResponse get(
             String path,
             Map<String, ?> query,
@@ -990,6 +1172,12 @@ public final class DnseRestClient implements AutoCloseable {
             String version,
             boolean dryRun
     ) {
+        return request(method, path, query, body, additionalHeaders, version, dryRun, httpClient);
+    }
+
+    private DnseRestResponse request(String method, String path, Map<String, ?> query, Object body,
+                                    Map<String, String> additionalHeaders, String version, boolean dryRun,
+                                    OkHttpClient requestClient) {
         required(path, "path");
         RestSignature signature = signer.sign(method, path);
         String url = buildUrl(path, query);
@@ -1020,7 +1208,7 @@ public final class DnseRestClient implements AutoCloseable {
         }
         requestBuilder.method(method, requestBody);
 
-        try (Response response = httpClient.newCall(requestBuilder.build()).execute()) {
+        try (Response response = requestClient.newCall(requestBuilder.build()).execute()) {
             ResponseBody responseBody = response.body();
             return DnseRestResponse.live(
                     response.code(),
