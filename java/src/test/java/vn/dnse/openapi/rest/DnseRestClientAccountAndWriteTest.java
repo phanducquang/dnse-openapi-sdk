@@ -319,6 +319,26 @@ class DnseRestClientAccountAndWriteTest {
         }
     }
 
+    @Test
+    void smartOtpHandoffHasDedicatedReadTimeout() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.start();
+            // The standard client's read timeout is one second. Handoff must tolerate a
+            // longer response without altering the standard client configuration.
+            server.enqueue(new MockResponse().setResponseCode(200).setBody("{}")
+                    .setBodyDelay(1500, TimeUnit.MILLISECONDS));
+            server.enqueue(new MockResponse().setResponseCode(200).setBody("{}")
+                    .setBodyDelay(1500, TimeUnit.MILLISECONDS));
+            try (DnseRestClient client = new DnseRestClient(config(server))) {
+                assertEquals(200, client.createSmartOtpHandoff().statusCode());
+                org.junit.jupiter.api.Assertions.assertThrows(DnseRestException.class,
+                        () -> client.getAccounts());
+                assertEquals(Duration.ofSeconds(1), client.config().readTimeout());
+                assertEquals(2, server.getRequestCount());
+            }
+        }
+    }
+
     private static void assertPreview(
             DnseRestResponse response,
             String method,
