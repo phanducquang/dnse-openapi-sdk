@@ -18,6 +18,20 @@ class MessagePackPythonFixtureTest {
             "jqFUoXSobWFya2V0SWSkSE9TRadib2FyZElkokcxpGlzaW6sVk4wMDAwMDBGUFQxpnN5bWJvbKNGUFSqbWF0Y2hQcmljZctAXtzMzMzMzaltYXRjaFF0dHlksXRvdGFsVm9sdW1lVHJhZGVkzROIsGdyb3NzVHJhZGVBbW91bnTLQSLWRAAAAACsaGlnaGVzdFByaWNly0BfQAAAAAAAq2xvd2VzdFByaWNly0BeAAAAAAAAqW9wZW5QcmljZctAXkAAAAAAALB0cmFkaW5nU2Vzc2lvbklkAaR0aW1lzmaFHgA=";
 
     @Test
+    void mapsNewOrderFieldsThroughMessagePack() {
+        MessagePackCodec codec = new MessagePackCodec();
+        var payload = java.util.Map.of("T", "eo", "order",
+                java.util.Map.of("orderCategory", "STOP", "stopPrice", "123.45",
+                        "externalOrderId", 3000000000L));
+        var order = assertInstanceOf(vn.dnse.openapi.websocket.model.Order.class,
+                MessageMapper.map(codec.decode(codec.encode(payload)), 123L));
+        assertEquals("STOP", order.orderCategory());
+        assertEquals(new BigDecimal("123.45"), order.stopPrice());
+        assertEquals(Long.valueOf(3000000000L), order.externalOrderId());
+        org.junit.jupiter.api.Assertions.assertNull(order.stopOrderPrice());
+    }
+
+    @Test
     void decodesPythonGeneratedMessagePackFixture() {
         MessagePackCodec codec = new MessagePackCodec();
         JsonNode node = codec.decode(Base64.getDecoder().decode(PYTHON_TRADE_FIXTURE));

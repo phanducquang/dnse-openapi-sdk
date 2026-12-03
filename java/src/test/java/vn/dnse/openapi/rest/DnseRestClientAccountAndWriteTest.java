@@ -266,6 +266,59 @@ class DnseRestClientAccountAndWriteTest {
         }
     }
 
+    @Test
+    void upstreamDecemberContracts() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.start();
+            try (DnseRestClient client = new DnseRestClient(config(server))) {
+                assertPreview(client.getTradesVolumeProfile("FPT", "2026-09-01", "G1", true),
+                        "GET", "/price/FPT/trades/volume-profile?time=2026-09-01&boardId=G1");
+                assertPreview(client.getCorporateActions(1, 1000, 30, null, true),
+                        "GET", "/market/corporate-actions?page=1&page_size=1000&time_range=30");
+                assertPreview(client.getCorporateActions(null, null, null, null, true),
+                        "GET", "/market/corporate-actions");
+                for (Boolean includeAll : java.util.Arrays.asList(null, true, false)) {
+                    assertPreview(client.getLoanPackages("000123", "STOCK", null, includeAll, true),
+                            "GET", "/accounts/000123/loan-packages?marketType=STOCK"
+                                    + (includeAll == null ? "" : "&includeAll=" + includeAll));
+                }
+                var detail = client.getLoanPackageDetail("000123", "9", "STOCK", "FPT", true).requestPreview();
+                assertEquals("2026-01-01", detail.headers().get("version"));
+                assertTrue(detail.url().contains("/accounts/000123/loan-packages/9?"));
+                assertTrue(detail.url().contains("marketType=STOCK"));
+                assertTrue(detail.url().contains("symbol=FPT"));
+                assertPreview(client.getLoans("000123", "STOCK", null, null, null, null, null, null, 0, 25, true),
+                        "GET", "/accounts/000123/loans?marketType=STOCK&loanStatus=DISBURSED&pageIndex=0&pageSize=25");
+                assertPreview(client.getLoanById("000123", "9", "STOCK", "2026-01-01", true),
+                        "GET", "/accounts/000123/loans/9?marketType=STOCK");
+                assertPreview(client.getPnlReports("000123", "STOCK", "2026-01-01", "2026-01-31", "FPT", 0, 25, 9, true),
+                        "GET", "/accounts/000123/pnl-reports?marketType=STOCK&fromDate=2026-01-01&toDate=2026-01-31&symbol=FPT&pageIndex=0&pageSize=25&loanPackageId=9");
+                assertPreview(client.getAccountPnlConfigs("000123", "STOCK", null, true),
+                        "GET", "/accounts/000123/pnl-configs?marketType=STOCK");
+                var body = Map.of("enabled", true);
+                var patch = client.patchAccountPnlConfigs("000123", "STOCK", body, "token", null, true);
+                assertPreview(patch, "PATCH", "/accounts/000123/pnl-configs?marketType=STOCK");
+                assertEquals("token", patch.requestPreview().headers().get("trading-token"));
+                assertPreview(client.getPaymentConfigs("000123", "STOCK", "callMargin", "2026-01-01", true),
+                        "GET", "/accounts/000123/payment-configs?marketType=STOCK&paymentType=callMargin");
+                var put = client.putPaymentConfigs("000123", "STOCK", "callMargin", body, "2026-01-01", true);
+                assertPreview(put, "PUT", "/accounts/000123/payment-configs?marketType=STOCK&paymentType=callMargin");
+                assertEquals("{\"enabled\":true}", put.requestPreview().body());
+                assertPreview(client.getPositionPaymentConfigs("77", "STOCK", "receivingCash", "2026-01-01", true),
+                        "GET", "/positions/77/payment-configs?marketType=STOCK&paymentType=receivingCash");
+                assertPreview(client.putPositionPaymentConfigs("77", "STOCK", "receivingCash", body, "2026-01-01", true),
+                        "PUT", "/positions/77/payment-configs?marketType=STOCK&paymentType=receivingCash");
+                var reverse = client.reversePosition("77", "token", true);
+                assertPreview(reverse, "POST", "/positions/77/reverse?marketType=DERIVATIVE");
+                assertEquals("token", reverse.requestPreview().headers().get("trading-token"));
+                assertEquals("2026-01-01", reverse.requestPreview().headers().get("version"));
+                assertPreview(client.createSmartOtpHandoff("2026-01-01", true),
+                        "POST", "/registration/smart-otp/handoff");
+                assertEquals(0, server.getRequestCount());
+            }
+        }
+    }
+
     private static void assertPreview(
             DnseRestResponse response,
             String method,

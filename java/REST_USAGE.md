@@ -110,6 +110,7 @@ getSecurityDefinition
 getOhlc
 getTrades
 getTradesVolumeProfile
+getCorporateActions
 getExpectedPrice
 getQuotes
 getForeignTrading
@@ -175,15 +176,10 @@ DnseRestResponse response = client.getTrades(
 
 ### Trade volume profile
 
-The Java SDK intentionally preserves the current Python query key `board_id` for this endpoint:
+The current API uses `time` (trading date) and `boardId`. The previous range overload is deprecated and retains its old wire contract; the gateway may reject it.
 
 ```java
-client.getTradesVolumeProfile(
-        "FPT",
-        "2026-09-01",
-        "2026-09-19",
-        "G1"
-);
+client.getTradesVolumeProfile("FPT", "2026-09-01", "G1");
 ```
 
 ### Quotes and latest quote
@@ -277,6 +273,13 @@ The Python account/read APIs are also available:
 getAccounts
 getBalances
 getLoanPackages
+getLoanPackageDetail
+getLoans
+getLoanById
+getPnlReports
+getAccountPnlConfigs
+getPaymentConfigs
+getPositionPaymentConfigs
 getPositions
 getPositionById
 getPositionPnlConfigs
@@ -328,6 +331,11 @@ The remaining public Python REST endpoint wrappers are ported as well:
 
 ```text
 postPositionPnlConfigs
+patchAccountPnlConfigs
+putPaymentConfigs
+putPositionPaymentConfigs
+reversePosition
+createSmartOtpHandoff
 sendEmailOtp
 createTradingToken
 postOrder
@@ -489,3 +497,7 @@ MockWebServer transport behavior
 All public endpoint methods currently present in `python/dnse/api/client.py` now have Java equivalents.
 
 The main optional follow-up is a typed DTO layer for REST responses. The current raw `statusCode + body` response is intentionally retained for Python parity and to keep endpoint conversion independent from response-schema assumptions.
+
+### December 2026 upstream additions
+
+`getLoanPackages` accepts optional `Boolean includeAll` with a separate dry-run argument; null omits the query. `getLoans` defaults to DISBURSED. `getCorporateActions` accepts page, pageSize and timeRange, mapped to page, page_size and time_range. The handoff endpoint uses a dedicated 30-second connect and 330-second read timeout; other REST calls retain existing timeouts.
