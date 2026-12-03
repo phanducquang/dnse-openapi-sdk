@@ -23,3 +23,11 @@ Security review:
 
 Follow-up CI runs clean build and exports resolved runtime, example, and test dependencies; the OSV audit is report-only for findings and fails on resolution/API errors. No new SDK dependencies or production logic changes. Inspect the audit artifact before release. A clean build or successful scan execution is not proof of zero vulnerabilities.
 
+
+## Resolved dependency remediation — 2026-12-03
+
+Merged PR #3 as 8b501a25c249ec3056be0fee40d4cbc4f7e8358b. Clean build, tests, dependency resolution, OSV audit and artifact upload succeeded in https://github.com/phanducquang/dnse-openapi-sdk/actions/runs/47129963768.
+
+The audit identified a real resolution issue: MessagePack 0.9.12 declares jackson-databind 2.20.0 (https://github.com/msgpack/msgpack-java/blob/v0.9.12/build.sbt), so Gradle selected Jackson BOM/core/databind 2.20.0 instead of the declared 2.18.12. OSV returned four core and twelve databind advisory IDs across 28 resolved Maven module versions. No other modules matched OSV, with CVE-2026-90473 separately tracked for msgpack-core.
+
+Move the Jackson BOM to 2.21.9 (LTS, https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.21.9) rather than forcing a lower-than-requested Jackson version. This supersedes the initial 2.18.12 recommendation. Keep all other dependencies and production Java code unchanged. Verify the actual resolved versions and OSV report again after this change. Consumer applications must also verify their own dependency graph; the library uses a regular BOM rather than enforcedPlatform.
