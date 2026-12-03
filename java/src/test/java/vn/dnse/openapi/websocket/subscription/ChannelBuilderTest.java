@@ -24,7 +24,6 @@ class ChannelBuilderTest {
         assertEquals("order.broker.STOCK.12345.msgpack", ChannelBuilder.brokerOrder("STOCK", "12345", MessageEncoding.MSGPACK));
         assertEquals("position.STOCK.json", ChannelBuilder.position("STOCK", MessageEncoding.JSON));
         assertEquals("position.broker.STOCK.12345.msgpack", ChannelBuilder.brokerPosition("STOCK", "12345", MessageEncoding.MSGPACK));
-        assertEquals("account", ChannelBuilder.account());
         assertEquals("orders", ChannelBuilder.orders());
         assertEquals("positions", ChannelBuilder.positions());
     }

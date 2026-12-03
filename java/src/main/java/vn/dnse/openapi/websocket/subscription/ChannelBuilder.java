@@ -38,8 +38,6 @@ public final class ChannelBuilder {
     public static String position(String marketType, MessageEncoding encoding) { return "position." + marketType + "." + encoding.wireName(); }
     /** Broker-scoped private position-event feed for a specific investor. */
     public static String brokerPosition(String marketType, String investorId, MessageEncoding encoding) { return "position.broker." + marketType + "." + investorId + "." + encoding.wireName(); }
-    /** Legacy/general account-update channel from the Python SDK. */
-    public static String account() { return "account"; }
     /** Legacy/general order channel from the Python SDK. */
     public static String orders() { return "orders"; }
     /** Legacy/general position channel from the Python SDK. */

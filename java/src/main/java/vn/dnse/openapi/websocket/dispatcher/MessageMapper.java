@@ -39,7 +39,6 @@ public final class MessageMapper {
             case "mi" -> "market_index";
             case "emi" -> "estimated_market_index";
             case "ii" -> "market_index_influence";
-            case "a" -> "account";
             case "f" -> "foreign";
             case "s" -> "session";
             default -> null;
@@ -69,7 +68,6 @@ public final class MessageMapper {
             case "do", "eo" -> order(child(data, "order"), receivedAt);
             case "dp", "ep" -> position(child(data, "position"), receivedAt);
             case "s" -> session(data, receivedAt);
-            case "a" -> account(data, receivedAt);
             default -> null;
         };
     }
@@ -126,10 +124,9 @@ public final class MessageMapper {
         );
     }    private static EstimatedMarketIndex estimatedMarketIndex(JsonNode d,long r){ return new EstimatedMarketIndex(text(d,"indexName"),decimal(d,"changedRatio"),decimal(d,"changedValue"),decimal(d,"fluctuationSteadinessIssueCount"),decimal(d,"fluctuationDownIssueCount"),decimal(d,"fluctuationUpIssueCount"),decimal(d,"valueIndexes"),decimal(d,"grossTradeAmount"),decimal(d,"totalVolumeTraded"),timestamp(d.get("time")),r); }
     private static IndexInfluence indexInfluence(JsonNode d,long r){ List<IndexInfluenceItem> items=new ArrayList<>(); JsonNode a=d.has("Data")?d.get("Data"):d.get("data"); if(a!=null&&a.isArray()) for(JsonNode i:a) items.add(new IndexInfluenceItem(timestamp(i.get("time")),text(i,"symbol"),decimal(i,"influence"),decimal(i,"influenceRatio"),decimal(i,"proportion"),decimal(i,"changeRatio"),decimal(i,"changeValue"),decimal(i,"price"),decimal(i,"grossTradeAmount"),decimal(i,"totalVolumeTraded"))); return new IndexInfluence(text(d,"index_name"),List.copyOf(items),r); }
-    private static Order order(JsonNode d,long r){ return new Order(text(d,"id"),text(d,"side"),text(d,"accountNo"),text(d,"symbol"),decimal(d,"price"),decimal(d,"priceSecure"),decimal(d,"averagePrice"),number(d,"quantity"),number(d,"fillQuantity"),number(d,"canceledQuantity"),number(d,"leaveQuantity"),text(d,"orderType"),text(d,"orderStatus"),number(d,"loanPackageId"),text(d,"marketType"),text(d,"transDate"),text(d,"createdDate"),text(d,"modifiedDate"),r); }
+    private static Order order(JsonNode d,long r){ return new Order(text(d,"id"),text(d,"side"),text(d,"accountNo"),text(d,"symbol"),decimal(d,"price"),decimal(d,"priceSecure"),decimal(d,"averagePrice"),number(d,"quantity"),number(d,"fillQuantity"),number(d,"canceledQuantity"),number(d,"leaveQuantity"),text(d,"orderType"),text(d,"orderStatus"),number(d,"loanPackageId"),text(d,"marketType"),text(d,"transDate"),text(d,"createdDate"),text(d,"modifiedDate"),r,text(d,"orderCategory"),decimalNullable(d,"stopPrice"),decimalNullable(d,"stopOrderPrice"),text(d,"conditionOperator"),text(d,"durationType"),text(d,"durationDateTime"),text(d,"errorMessage"),numberNullable(d,"externalOrderId")); }
     private static Position position(JsonNode d,long r){ return new Position(number(d,"id"),text(d,"accountNo"),text(d,"symbol"),text(d,"status"),number(d,"loanPackageId"),text(d,"side"),number(d,"accumulateQuantity"),number(d,"tradeQuantity"),number(d,"closedQuantity"),decimal(d,"costPrice"),decimal(d,"marketPrice"),decimal(d,"breakEvenPrice"),number(d,"openQuantity"),number(d,"overNightQuantity"),decimal(d,"averageClosePrice"),text(d,"marketType"),text(d,"createdDate"),text(d,"modifiedDate"),r); }
     private static Session session(JsonNode d,long r){ return new Session(text(d,"marketId"),text(d,"boardId"),text(d,"eventId"),(int)number(d,"tradingSessionId"),text(d,"tscProdGrpId"),timestamp(d.get("sendingTime")),r); }
-    private static AccountUpdate account(JsonNode d,long r){ long ts=number(d,"timestamp"); return new AccountUpdate(decimal(d,"cash"),decimal(d,"buyingPower"),decimal(d,"portfolioValue"),decimal(d,"equity"),ts==0?null:Instant.ofEpochMilli(ts),r); }
 
     /** Returns a nested event object when present, otherwise the original payload. */
     private static JsonNode child(JsonNode d,String field){ JsonNode c=d.get(field); return c==null||c.isNull()?d:c; }
@@ -145,6 +142,14 @@ public final class MessageMapper {
 
     /** Reads price/money values without binary floating-point loss. */
     private static BigDecimal decimal(JsonNode n,String f){ JsonNode v=n==null?null:n.get(f); if(v==null||v.isNull()) return BigDecimal.ZERO; try{return v.decimalValue();}catch(Exception e){try{return new BigDecimal(v.asText("0"));}catch(Exception ignored){return BigDecimal.ZERO;}} }
+
+    private static BigDecimal decimalNullable(JsonNode n, String f) {
+        JsonNode v = n == null ? null : n.get(f);
+        if (v == null || v.isNull()) return null;
+        if (v.isNumber()) return v.decimalValue();
+        try { return new BigDecimal(v.asText()); }
+        catch (NumberFormatException e) { return null; }
+    }
 
     /** Reads floating-point values as primitive double. */
     private static double doubleVal(JsonNode n, String f){ JsonNode v=n==null?null:n.get(f); if(v==null||v.isNull()) return 0.0; if(v.isNumber()) return v.doubleValue(); try{return Double.parseDouble(v.asText("0"));}catch(Exception e){return 0.0;} }

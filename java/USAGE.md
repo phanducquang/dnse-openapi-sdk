@@ -203,7 +203,6 @@ client.onMarketIndexInfluence(this::processIndexInfluence);
 client.onSession(this::processSession);
 client.onOrderEvent(this::processOrder);
 client.onPositionEvent(this::processPosition);
-client.onAccount(this::processAccount);
 ```
 
 Callbacks execute on SDK threads. Keep callbacks fast. For high-volume all-market ingestion, hand events to an asynchronous downstream layer such as Kafka or another bounded processing queue rather than blocking on database/HTTP work in the callback.
@@ -494,3 +493,7 @@ Implemented WebSocket scope includes authentication, JSON/MessagePack, typed eve
 REST signing/transport plus all public endpoint wrappers currently present in the Python REST client are now implemented under `vn.dnse.openapi.rest`. See [REST_USAGE.md](REST_USAGE.md).
 
 The remaining REST work is optional typed-response modeling and live endpoint validation; the wire-level API conversion is complete.
+
+### Upstream order event update
+
+Order and broker order events expose optional `orderCategory`, `stopPrice`, `stopOrderPrice`, `conditionOperator`, `durationType`, `durationDateTime`, `errorMessage`, and `externalOrderId`. The legacy account WebSocket channel was removed upstream and is no longer exposed. Market data channels are unchanged.

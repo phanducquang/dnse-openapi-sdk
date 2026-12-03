@@ -24,6 +24,14 @@ import java.math.BigDecimal;
  * @param createdDate order creation timestamp string
  * @param modifiedDate latest order modification timestamp string
  * @param receivedAtEpochMillis local SDK receipt time
+ * @param orderCategory optional order category
+ * @param stopPrice optional trigger price
+ * @param stopOrderPrice optional stop order price
+ * @param conditionOperator optional trigger condition
+ * @param durationType optional duration type
+ * @param durationDateTime optional expiry timestamp
+ * @param errorMessage optional error message
+ * @param externalOrderId optional external order identifier
  */
 public record Order(
         String id, String side, String accountNo, String symbol,
@@ -31,5 +39,19 @@ public record Order(
         long quantity, long fillQuantity, long canceledQuantity, long leaveQuantity,
         String orderType, String orderStatus, long loanPackageId, String marketType,
         String transDate, String createdDate, String modifiedDate,
-        long receivedAtEpochMillis
-) {}
+        long receivedAtEpochMillis,
+        String orderCategory, BigDecimal stopPrice, BigDecimal stopOrderPrice,
+        String conditionOperator, String durationType, String durationDateTime,
+        String errorMessage, Long externalOrderId
+) {
+    public Order(String id, String side, String accountNo, String symbol,
+                 BigDecimal price, BigDecimal priceSecure, BigDecimal averagePrice,
+                 long quantity, long fillQuantity, long canceledQuantity, long leaveQuantity,
+                 String orderType, String orderStatus, long loanPackageId, String marketType,
+                 String transDate, String createdDate, String modifiedDate, long receivedAtEpochMillis) {
+        this(id, side, accountNo, symbol, price, priceSecure, averagePrice, quantity,
+                fillQuantity, canceledQuantity, leaveQuantity, orderType, orderStatus, loanPackageId,
+                marketType, transDate, createdDate, modifiedDate, receivedAtEpochMillis,
+                null, null, null, null, null, null, null, null);
+    }
+}
